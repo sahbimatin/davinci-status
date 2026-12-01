@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>DaVinci TOP - متابعة</title>
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  body{background:#0e0e12;color:#f0f0f0;font-family:"Segoe UI",Tahoma,Arial,sans-serif;font-size:19px;margin:0;padding:16px;}
+  h1{font-size:26px;margin:0 0 10px 0;}
+  h2{font-size:20px;margin:22px 0 8px 0;}
+  #stats{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:14px;}
+  .card{background:#1b1b22;border-radius:10px;padding:12px 18px;min-width:150px;}
+  .card b{font-size:23px;display:block;}
+  .green{color:#2ecc71}.red{color:#ff5b5b}.gray{color:#aaa}.yellow{color:#e6c200}
+  select{font-size:19px;padding:8px;border-radius:8px;background:#1b1b22;color:#fff;border:1px solid #444;margin-bottom:10px;width:100%;max-width:520px;}
+  #chart{width:100%;max-width:980px;height:430px;border-radius:10px;overflow:hidden;}
+  .chartWrap{position:relative;width:100%;max-width:980px;}
+  #boxLabels{position:absolute;inset:0;pointer-events:none;}
+  .boxLabel{position:absolute;right:6px;transform:translateY(-50%);font-size:12px;font-weight:bold;
+    padding:1px 7px;border-radius:4px;white-space:nowrap;color:#fff;direction:ltr;}
+  #equityChart{width:100%;max-width:980px;height:180px;border-radius:10px;overflow:hidden;}
+  #resultBanner{font-size:22px;font-weight:bold;padding:10px 14px;border-radius:8px;margin-bottom:10px;max-width:980px;}
+  table{border-collapse:collapse;width:100%;max-width:980px;margin-top:10px;font-size:17px;}
+  th,td{padding:9px 10px;text-align:center;border-bottom:1px solid #2a2a33;}
+  th{background:#1b1b22;}
+  tr.win{background:#123224;}
+  tr.loss{background:#3a1515;}
+  tr.pending{background:#2a2a10;}
+  #updated{color:#888;font-size:14px;margin-top:8px;}
+  .filterBtn{font-size:16px;padding:8px 16px;border-radius:8px;background:#1b1b22;color:#fff;border:1px solid #444;margin-left:8px;cursor:pointer;}
+  .filterBtn.active{background:#4da3ff;color:#0e0e12;font-weight:bold;}
+</style>
+</head>
+<body>
+<h1>🎨 DaVinci TOP — متابعة الصفقات</h1>
+<div id="stats"></div>
+
+<h2>منحنى الكابيتال</h2>
+<div id="equityChart"></div>
+
+<h2>الشارط</h2>
+<select id="symSelect"></select>
+<div id="resultBanner"></div>
+<div class="chartWrap"><div id="chart"></div><div id="boxLabels"></div></div>
+<div id="updated">...</div>
+
+<h2>النتيجة الشهرية</h2>
+<table id="monthlyTbl"><thead><tr>
+  <th>الشهر</th><th>عدد الصفقات</th><th>✅ ربحات</th><th>❌ خسرات</th><th>نسبة الربح</th><th>PnL $</th>
+</tr></thead><tbody></tbody></table>
+
+<h2>الجورنال الكامل</h2>
+<div style="max-width:980px;margin-bottom:6px;">
+  <button class="filterBtn active" data-f="all">الكل</button>
+  <button class="filterBtn" data-f="win">✅ رابحة</button>
+  <button class="filterBtn" data-f="loss">❌ خاسرة</button>
+</div>
+<table id="tbl"><thead><tr>
+  <th>العملة</th><th>الجهة</th><th>الحالة</th><th>التاريخ/الوقت</th><th>المدة</th><th>الدخول</th><th>الستوب</th><th>الهدف</th><th>Risk $</th><th>Lowcap</th><th>PnL $</th>
+</tr></thead><tbody></tbody></table>
+
+<script>
+let chart, series, boxSeries = [], priceLines = [];
+let eqChart, eqSeries;
+let tableFilter = 'all';
+
+function initChart(){
+  chart = LightweightCharts.createChart(document.getElementById('chart'), {
+    layout:{background:{color:'#13131a'}, textColor:'#eee', fontSize:14},
+    grid:{vertLines:{color:'#23232c'}, horzLines:{color:'#23232c'}},
+    rightPriceScale:{borderColor:'#333'},
+    timeScale:{borderColor:'#333', timeVisible:true, secondsVisible:false},
+  });
+  series = chart.addCandlestickSeries({upColor:'#26a69a', downColor:'#ef5350', borderVisible:false, wickUpColor:'#26a69a', wickDownColor:'#ef5350'});
+  new ResizeObserver(()=>chart.applyOptions({width:document.getElementById('chart').clientWidth})).observe(document.getElementById('chart'));
+
+  eqChart = LightweightCharts.createChart(document.getElementById('equityChart'), {
+    layout:{background:{color:'#13131a'}, textColor:'#eee', fontSize:12},
+    grid:{vertLines:{color:'#23232c'}, horzLines:{color:'#23232c'}},
+    rightPriceScale:{borderColor:'#333'},
+    timeScale:{borderColor:'#333', timeVisible:true, secondsVisible:false},
+  });
+  eqSeries = eqChart.addBaselineSeries({
+    baseValue:{type:'price', price:0},
+    topLineColor:'#26a69a', topFillColor1:'rgba(38,166,154,0.28)', topFillColor2:'rgba(38,166,154,0.05)',
+    bottomLineColor:'#ef5350', bottomFillColor1:'rgba(239,83,80,0.28)', bottomFillColor2:'rgba(239,83,80,0.05)',
+    lineWidth:2,
+    priceFormat:{type:'percent'}
+  });
+  new ResizeObserver(()=>eqChart.applyOptions({width:document.getElementById('equityChart').clientWidth})).observe(document.getElementById('equityChart'));
+}
+
+async function loadCandles(sym, entryMs){
+  try{
+    const now = Date.now();
+    let limit = 200;
+    if(entryMs){
+      const barsNeeded = Math.ceil((now - entryMs) / (15*60*1000)) + 10;
+      limit = Math.min(1000, Math.max(200, barsNeeded));
+    }
+    const url = `https://api.bybit.com/v5/market/kline?category=linear&symbol=${sym}&interval=15&limit=${limit}`;
+    const r = await fetch(url);
+    const j = await r.json();
+    return j.result.list.map(x=>({time:Math.floor(+x[0]/1000), open:+x[1], high:+x[2], low:+x[3], close:+x[4]})).sort((a,b)=>a.time-b.time);
+  }catch(e){ console.warn('candles', e); return []; }
+}
+
+function clearBoxes(){
+  boxSeries.forEach(s=>{ try{ chart.removeSeries(s); }catch(e){} }); boxSeries = [];
+  clearBoxLabels();
+}
+
+function clearBoxLabels(){
+  const el = document.getElementById('boxLabels');
+  if(el) el.innerHTML = '';
+}
+
+function addBoxLabel(price, text, bg){
+  const el = document.getElementById('boxLabels');
+  if(!el || !series) return;
+  const y = series.priceToCoordinate(price);
+  if(y == null) return;
+  const d = document.createElement('div');
+  d.className = 'boxLabel';
+  d.style.top = y + 'px';
+  d.style.background = bg;
+  d.textContent = text;
+  el.appendChild(d);
+}
+
+function addBox(baseValue, flatValue, t0, t1, color){
+  if(t1 <= t0) t1 = t0 + 1;
+  const s = chart.addBaselineSeries({
+    baseValue:{type:'price', price: baseValue},
+    topFillColor1: color, topFillColor2: color, topLineColor: color,
+    bottomFillColor1: color, bottomFillColor2: color, bottomLineColor: color,
+    lineWidth: 1,
+    priceLineVisible:false, lastValueVisible:false, crosshairMarkerVisible:false,
+  });
+  s.setData([{time:t0, value:flatValue}, {time:t1, value:flatValue}]);
+  boxSeries.push(s);
+}
+
+function setBoxes(t, candles){
+  clearBoxes();
+  if(!candles.length) return;
+  const entrySec = Math.floor((t.filled || t.created) / 1000);
+  const lastCandleSec = candles[candles.length-1].time;
+  // المدة الحقيقية: البوكس يوقف فالوقت ديال الإغلاق (t.closed) إلا الصفقة مغلقة،
+  // عوض ما يمشي حتا لآخر بوجي محملة (الوقت دابا)
+  const endSec = (t.status === 'closed' && t.closed)
+    ? Math.min(Math.floor(t.closed / 1000), lastCandleSec)
+    : lastCandleSec;
+  const GREEN = 'rgba(46,204,113,0.35)';
+  const RED   = 'rgba(255,91,91,0.35)';
+  if(t.status === 'cancelled') return;
+  addBox(t.en, t.st, entrySec, endSec, RED);
+  addBox(t.en, t.tg, entrySec, endSec, GREEN);
+
+  // نسبة الريسك والهدف، مكتوبة جنب حدود البوكسات بحال TradingView
+  const riskPct = Math.abs((t.st - t.en) / t.en * 100).toFixed(2);
+  const targetPct = Math.abs((t.tg - t.en) / t.en * 100).toFixed(2);
+  clearBoxLabels();
+  setTimeout(()=>{
+    addBoxLabel(t.en, 'Entry', '#555a61');
+    addBoxLabel(t.st, `SL -${riskPct}%`, '#ff5b5b');
+    addBoxLabel(t.tg, `TP +${targetPct}%`, '#2ecc71');
+  }, 60);
+}
+
+function setResultBanner(t){
+  const el = document.getElementById('resultBanner');
+  if(t.status === 'closed'){
+    const won = (t.pnl_usd||0) > 0;
+    el.textContent = won ? `✅ هاد الصفقة ربحات +${t.pnl_usd.toFixed(2)}$` : `❌ هاد الصفقة خسرات ${t.pnl_usd.toFixed(2)}$`;
+    el.style.background = won ? '#123224' : '#3a1515';
+    el.style.color = won ? '#2ecc71' : '#ff5b5b';
+  } else if(t.status === 'cancelled'){
+    el.textContent = '⚪ هاد الصفقة ملغاة (الثمن وصل للهدف قبل الدخول)';
+    el.style.background = '#2a2a2a'; el.style.color = '#aaa';
+  } else {
+    el.textContent = '🟡 صفقة مفتوحة / معلقة — باقية ماتقررات';
+    el.style.background = '#2a2a10'; el.style.color = '#e6c200';
+  }
+}
+
+function symOf(key, t){ return t.sym || key.split('-')[0]; }
+
+let currentState = null;
+
+function fillSelect(state){
+  const sel = document.getElementById('symSelect');
+  const prev = sel.value;
+  const entries = Object.entries(state.trades).sort((a,b)=>(b[1].created||0)-(a[1].created||0));
+  sel.innerHTML = '';
+  entries.forEach(([key,t])=>{
+    const opt = document.createElement('option');
+    opt.value = key;
+    const lbl = {open:'مفتوحة',pending:'معلقة',closed:'مغلقة',cancelled:'ملغاة'}[t.status]||t.status;
+    let mark = '';
+    if(t.status === 'closed') mark = (t.pnl_usd>0) ? ' ✅' : ' ❌';
+    opt.textContent = `${symOf(key,t)} — ${t.side==='short'?'شورت':'لونغ'} — ${lbl}${mark}`;
+    sel.appendChild(opt);
+  });
+  if (entries.find(([k])=>k===prev)) sel.value = prev;
+}
+
+async function showSelected(){
+  const sel = document.getElementById('symSelect');
+  const key = sel.value;
+  if(!key || !currentState) return;
+  const t = currentState.trades[key];
+  const sym = symOf(key, t);
+  const entryMs = t.filled || t.created;
+  const candles = await loadCandles(sym, entryMs);
+  if(candles.length) series.setData(candles);
+  setBoxes(t, candles);
+  setResultBanner(t);
+}
+
+function fmtDate(ms){
+  if(!ms) return '—';
+  const d = new Date(ms);
+  return d.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'}) + ' ' + d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+}
+function fmtDuration(ms){
+  if(!ms || ms<0) return '—';
+  const h = Math.floor(ms/3600000), m = Math.round((ms%3600000)/60000);
+  return `${h}س ${m}د`;
+}
+
+function fillTable(state){
+  const tbody = document.querySelector('#tbl tbody');
+  tbody.innerHTML = '';
+  const entries = Object.entries(state.trades).sort((a,b)=>(b[1].created||0)-(a[1].created||0));
+  entries.forEach(([key,t])=>{
+    let cls = 'pending';
+    if(t.status==='closed') cls = (t.pnl_usd>0) ? 'win' : 'loss';
+    if(tableFilter==='win' && cls!=='win') return;
+    if(tableFilter==='loss' && cls!=='loss') return;
+    const tr = document.createElement('tr');
+    tr.className = cls;
+    const pnl = (t.pnl_usd!=null) ? t.pnl_usd.toFixed(2) : '—';
+    const entryTs = t.filled || t.created;
+    // المدة الحقيقية ديال الصفقة: من الدخول (filled) للإغلاق (closed)، ماشي من created (وقت الأوردر) لـ filled
+    let durTxt = '—';
+    if (t.filled) {
+      if (t.status === 'closed' && t.closed) durTxt = fmtDuration(t.closed - t.filled);
+      else if (t.status === 'open') durTxt = fmtDuration(Date.now() - t.filled) + ' (جارية)';
+    }
+    tr.innerHTML = `<td>${symOf(key,t)}</td><td>${t.side==='short'?'شورت':'لونغ'}</td>`+
+      `<td>${({open:'مفتوحة',pending:'معلقة',closed:'مغلقة',cancelled:'ملغاة'}[t.status]||t.status)}</td>`+
+      `<td>${fmtDate(entryTs)}</td>`+
+      `<td>${durTxt}</td>`+
+      `<td>${t.en}</td><td>${t.st}</td><td>${t.tg}</td>`+
+      `<td>${(t.risk!=null)?t.risk.toFixed(2):'—'}</td>`+
+      `<td>${t.lowcap===true?'إيه':(t.lowcap===false?'لا':'—')}</td>`+
+      `<td>${pnl}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function fillStats(state){
+  const init = state.init_balance || 0;
+  const eq = state.day_equity || 0;
+  const pct = init ? ((eq-init)/init*100).toFixed(2) : '0';
+  const cls = (eq-init)>=0 ? 'green' : 'red';
+
+  const closed = Object.values(state.trades).filter(t=>t.status==='closed' && t.pnl_usd!=null);
+  const wins = closed.filter(t=>t.pnl_usd>0);
+  const losses = closed.filter(t=>t.pnl_usd<=0);
+  const winRate = closed.length ? (wins.length/closed.length*100).toFixed(1) : '0';
+  const avgWin = wins.length ? (wins.reduce((s,t)=>s+t.pnl_usd,0)/wins.length).toFixed(2) : '0';
+  const avgLoss = losses.length ? (losses.reduce((s,t)=>s+t.pnl_usd,0)/losses.length).toFixed(2) : '0';
+
+  document.getElementById('stats').innerHTML = `
+    <div class="card">الكابيتال<b class="${cls}">${eq.toFixed(0)}$ (${pct}%)</b></div>
+    <div class="card">صفقات اليوم شورت<b>${state.fills_today_short||0}/3</b></div>
+    <div class="card">صفقات اليوم لونغ<b>${state.fills_today_long||0}/3</b></div>
+    <div class="card">الأيام الصالحة<b>${(state.valid_days||[]).length}/3</b></div>
+    <div class="card">البوت<b class="${state.halted?'red':'green'}">${state.halted?'متوقف':'شغال'}</b></div>
+    <div class="card">ربحات/خسرات<b><span class="green">${wins.length}✅</span> / <span class="red">${losses.length}❌</span></b></div>
+    <div class="card">نسبة الربح<b class="yellow">${winRate}%</b></div>
+    <div class="card">متوسط الربح<b class="green">${avgWin}$</b></div>
+    <div class="card">متوسط الخسارة<b class="red">${avgLoss}$</b></div>
+  `;
+}
+
+function fillEquityCurve(state){
+  const init = state.init_balance || 0;
+  const closed = Object.values(state.trades)
+    .filter(t=>t.status==='closed' && t.pnl_usd!=null && t.filled)
+    .sort((a,b)=>a.filled-b.filled);
+  let cum = init;
+  const toPct = v => init ? ((v-init)/init*100) : 0;
+  const pts = [{time: Math.floor((closed[0]?.filled || Date.now())/1000) - 3600, value: toPct(cum)}];
+  closed.forEach(t=>{
+    cum += t.pnl_usd;
+    pts.push({time: Math.floor(t.filled/1000), value: toPct(cum)});
+  });
+  if(pts.length > 1) eqSeries.setData(pts);
+}
+
+function fillMonthly(state){
+  const tbody = document.querySelector('#monthlyTbl tbody');
+  tbody.innerHTML = '';
+  const closed = Object.values(state.trades).filter(t=>t.status==='closed' && t.pnl_usd!=null && t.filled);
+  const byMonth = {};
+  closed.forEach(t=>{
+    const d = new Date(t.filled);
+    const key = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0');
+    if(!byMonth[key]) byMonth[key] = [];
+    byMonth[key].push(t);
+  });
+  Object.keys(byMonth).sort().reverse().forEach(key=>{
+    const list = byMonth[key];
+    const wins = list.filter(t=>t.pnl_usd>0);
+    const losses = list.filter(t=>t.pnl_usd<=0);
+    const pnl = list.reduce((s,t)=>s+t.pnl_usd,0);
+    const winRate = (wins.length/list.length*100).toFixed(1);
+    const tr = document.createElement('tr');
+    tr.className = pnl>=0 ? 'win' : 'loss';
+    tr.innerHTML = `<td>${key}</td><td>${list.length}</td><td class="green">${wins.length}</td><td class="red">${losses.length}</td><td>${winRate}%</td><td>${pnl.toFixed(2)}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function render(state){
+  currentState = state;
+  fillStats(state);
+  fillSelect(state);
+  fillTable(state);
+  fillEquityCurve(state);
+  fillMonthly(state);
+  document.getElementById('updated').textContent = 'آخر تحديث: ' + new Date().toLocaleTimeString('fr-FR');
+  showSelected();
+}
+
+function loadState(cb){
+  const old = document.getElementById('stateScript');
+  if(old) old.remove();
+  const s = document.createElement('script');
+  s.id = 'stateScript';
+  s.src = 'davinci_state.js?t=' + Date.now();
+  s.onload = function(){ cb(window.DAVINCI_STATE); };
+  s.onerror = function(){ console.warn('state load failed'); };
+  document.body.appendChild(s);
+}
+
+document.getElementById('symSelect').addEventListener('change', showSelected);
+document.querySelectorAll('.filterBtn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.filterBtn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    tableFilter = btn.dataset.f;
+    if(currentState) fillTable(currentState);
+  });
+});
+
+initChart();
+loadState(render);
+setInterval(()=>loadState(render), 8000);
+</script>
+</body>
+</html>
