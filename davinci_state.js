@@ -239,7 +239,7 @@ window.DAVINCI_STATE = {
   "BANKUSDT-short-1796234480693": {
    "sym": "BANKUSDT",
    "id": "TEST-BANKUSDT-1796234480693",
-   "status": "pending",
+   "status": "cancelled",
    "created": 1796234480693,
    "side": "short",
    "en": 0.01449,
