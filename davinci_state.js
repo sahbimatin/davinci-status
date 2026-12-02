@@ -255,7 +255,7 @@ window.DAVINCI_STATE = {
  "fills_today_short": 0,
  "fills_today_long": 0,
  "day_equity": 20039.378271999998,
- "day_stopped": false,
+ "day_stopped": true,
  "seen": [
   "PARTIUSDT-short-1795716000000",
   "ETHBTCUSDT-short-1795719600000",
@@ -302,7 +302,7 @@ window.DAVINCI_STATE = {
  ],
  "last_close": 1796043170260,
  "start_ts": 1795717171534,
- "halted": false,
+ "halted": true,
  "inact_warn_day": "",
  "days_ok_notified": false
 };
