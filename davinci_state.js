@@ -225,7 +225,7 @@ window.DAVINCI_STATE = {
   "GRAMUSDT-short-1796216483817": {
    "sym": "GRAMUSDT",
    "id": "TEST-GRAMUSDT-1796216483817",
-   "status": "pending",
+   "status": "cancelled",
    "created": 1796216483817,
    "side": "short",
    "en": 1.01,
