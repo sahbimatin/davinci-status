@@ -221,6 +221,20 @@ window.DAVINCI_STATE = {
    "risk": 44.99879999999928,
    "lowcap": false,
    "notional": 8832.0372
+  },
+  "GRAMUSDT-short-1796216483817": {
+   "sym": "GRAMUSDT",
+   "id": "TEST-GRAMUSDT-1796216483817",
+   "status": "pending",
+   "created": 1796216483817,
+   "side": "short",
+   "en": 1.01,
+   "st": 1.016,
+   "tg": 0.952,
+   "qty": 7500.0,
+   "risk": 45.00000000000004,
+   "lowcap": false,
+   "notional": 7575.0
   }
  },
  "day": "2026-12-02",
@@ -264,7 +278,8 @@ window.DAVINCI_STATE = {
   "TAIKOUSDT-short-1796004000000",
   "UNIUSDT-short-1796007600000",
   "AVAXUSDT-short-1796007600000",
-  "HUMAUSDT-short-1796018400000"
+  "HUMAUSDT-short-1796018400000",
+  "GRAMUSDT-short-1796212800000"
  ],
  "init_balance": 20000.0,
  "valid_days": [
