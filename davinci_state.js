@@ -235,6 +235,20 @@ window.DAVINCI_STATE = {
    "risk": 45.00000000000004,
    "lowcap": false,
    "notional": 7575.0
+  },
+  "BANKUSDT-short-1796234480693": {
+   "sym": "BANKUSDT",
+   "id": "TEST-BANKUSDT-1796234480693",
+   "status": "pending",
+   "created": 1796234480693,
+   "side": "short",
+   "en": 0.01449,
+   "st": 0.01457,
+   "tg": 0.01421,
+   "qty": 69010.0,
+   "risk": 5.520800000000015,
+   "lowcap": true,
+   "notional": 999.9549
   }
  },
  "day": "2026-12-02",
@@ -279,7 +293,8 @@ window.DAVINCI_STATE = {
   "UNIUSDT-short-1796007600000",
   "AVAXUSDT-short-1796007600000",
   "HUMAUSDT-short-1796018400000",
-  "GRAMUSDT-short-1796212800000"
+  "GRAMUSDT-short-1796212800000",
+  "BANKUSDT-short-1796230800000"
  ],
  "init_balance": 20000.0,
  "valid_days": [
