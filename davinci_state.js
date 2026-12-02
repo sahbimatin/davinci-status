@@ -223,7 +223,7 @@ window.DAVINCI_STATE = {
    "notional": 8832.0372
   }
  },
- "day": "2026-12-01",
+ "day": "2026-12-02",
  "fills_today_short": 0,
  "fills_today_long": 0,
  "day_equity": 20039.378271999998,
