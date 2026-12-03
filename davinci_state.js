@@ -251,11 +251,11 @@ window.DAVINCI_STATE = {
    "notional": 999.9549
   }
  },
- "day": "2026-12-02",
+ "day": "2026-12-03",
  "fills_today_short": 0,
  "fills_today_long": 0,
- "day_equity": 20039.378271999998,
- "day_stopped": true,
+ "day_equity": 184.2824859,
+ "day_stopped": false,
  "seen": [
   "PARTIUSDT-short-1795716000000",
   "ETHBTCUSDT-short-1795719600000",
